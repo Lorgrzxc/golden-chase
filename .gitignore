@@ -9,3 +9,6 @@ gold_runner_*.txt
 
 # временное
 *.tmp
+local.properties
+.gradle/
+build/
