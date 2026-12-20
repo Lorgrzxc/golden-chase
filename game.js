@@ -34,6 +34,7 @@ let skill = 0.15;      /* насколько хорошо играет игро�
 let difficulty = 0.15; /* сглаженная сложность, подтягивается к skill */
 let coinTimer = 40;
 let rockTimer = 90;
+let boulderWarn = 0; /* секунды до появления катящегося валуна (красный «!») */
 let combo = 0;
 let comboTimer = 0;
 let fogGold = 0;
@@ -855,6 +856,7 @@ function reset() {
   parts = [];
   coinTimer = 40;
   rockTimer = 90;
+  boulderWarn = 0;
   combo = 0;
   comboTimer = 0;
   pickups = [];
@@ -1718,6 +1720,17 @@ function update(dt) {
   }
 
   /* камни */
+  if (boulderWarn > 0) {
+    /* валун объявлен: красный «!» висит ровно 3 секунды, потом он выезжает */
+    boulderWarn -= dt;
+    if (boulderWarn <= 0) {
+      boulderWarn = 0;
+      const bw = 42 + Math.random() * 10; /* валун стал чуть больше */
+      rocks.push({ x: W + 60, w: bw, h: bw, type: 4 });
+      rockTimer = (Math.max(48, 130 - difficulty * 70) + Math.random() * 25) *
+        (curEvent >= 0 ? EVENTS[curEvent].rock || 1 : 1) * (bossActive ? 0.6 : 1);
+    }
+  }
   rockTimer -= dt;
   if (rockTimer <= 0 && !(curEvent >= 0 && EVENTS[curEvent].rock <= 0)) {
     const roll = Math.random();
@@ -1733,10 +1746,11 @@ function update(dt) {
       /* яма */
       rocks.push({ x: W + 60, w: 46 + Math.random() * 30, h: 2, type: 3 });
     } else {
-      /* катящийся валун */
-      rocks.push({ x: W + 60, w: 34 + Math.random() * 10, h: 34 + Math.random() * 10, type: 4 });
+      /* катящийся валун: сначала предупреждение, сам он появится через 3 с */
+      boulderWarn = 180;
+      rockTimer = 1e9; /* обычные камни подождут валуна */
     }
-    if (currentBiome().name === 'Кристальная пещера' && Math.random() < 0.45) {
+    if (boulderWarn <= 0 && currentBiome().name === 'Кристальная пещера' && Math.random() < 0.45) {
       if (Math.random() < 0.4) {
         /* летучая мышь: летит волной */
         rocks[rocks.length - 1] = { x: W + 60, w: 34, h: 64, bottom: 40, type: 7, gold: Math.random() < 0.2 };
@@ -1752,8 +1766,10 @@ function update(dt) {
         };
       }
     }
-    rockTimer = (Math.max(48, 130 - difficulty * 70) + Math.random() * 25) *
-      (curEvent >= 0 ? EVENTS[curEvent].rock || 1 : 1) * (bossActive ? 0.6 : 1);
+    if (boulderWarn <= 0) {
+      rockTimer = (Math.max(48, 130 - difficulty * 70) + Math.random() * 25) *
+        (curEvent >= 0 ? EVENTS[curEvent].rock || 1 : 1) * (bossActive ? 0.6 : 1);
+    }
   }
 
   const bx = boy.x;
@@ -3714,6 +3730,32 @@ function draw() {
     else if (r.type === 7) drawBat(r);
     else drawRock(r);
   }
+
+  /* красный «!» за 3 секунды до появления катящегося валуна */
+  if (boulderWarn > 0) {
+    const frac = Math.max(0, Math.min(1, boulderWarn / 180));
+    const wx = W - 54;
+    const wy = gy - 56;
+    ctx.save();
+    ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 0.5);
+    ctx.fillStyle = 'rgba(255,59,48,0.16)';
+    ctx.beginPath();
+    ctx.arc(wx, wy, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ff3b30';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(wx, wy, 32, -Math.PI / 2, -Math.PI / 2 + (1 - frac) * Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 0.9);
+    ctx.fillStyle = '#ff3b30';
+    ctx.font = 'bold 44px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', wx, wy + 2);
+    ctx.restore();
+  }
+
   for (const p of pickups) drawPickup(p);
 
   /* золотые метеоры с огненным следом */

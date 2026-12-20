@@ -102,6 +102,7 @@ float skill = 0.15f;
 float difficulty = 0.15f;
 float coinTimer = 40;
 float rockTimer = 90;
+float g_boulderWarn = 0; /* секунды до появления катящегося валуна (красный «!») */
 float duneOffset = 0;
 float duneOffset2 = 0;
 float groundOffset = 0;
@@ -1254,6 +1255,7 @@ void Reset() {
   parts.clear();
   coinTimer = 40;
   rockTimer = 90;
+  g_boulderWarn = 0;
   t = 0;
   worldSpeed = 6;
   skill = g_presetSkill[g_preset];
@@ -2086,6 +2088,22 @@ void Update(float dt) {
 
   /* камни */
   float rockMul = EventActive() ? g_events[g_event].rockMul : 1.0f;
+  /* катящийся валун: 3 секунды красного «!», затем он выезжает */
+  if (g_boulderWarn > 0) {
+    g_boulderWarn -= dt;
+    if (g_boulderWarn <= 0) {
+      g_boulderWarn = 0;
+      Rock r;
+      r.x = W + 60;
+      r.type = 6;
+      r.w = 42 + Rand01() * 10; /* валун стал чуть больше */
+      r.h = r.w;
+      r.bottom = 0;
+      rocks.push_back(r);
+      rockTimer = (std::max(48.0f, 130 - difficulty * 70) + Rand01() * 25) * rockMul *
+                  (g_boss ? 0.6f : 1.0f);
+    }
+  }
   if (rockMul > 0) {
     rockTimer -= dt;
     if (rockTimer <= 0) {
@@ -2147,7 +2165,7 @@ void Update(float dt) {
         r.bottom = 0;
       } else if (type == 6) {
         /* катящийся валун */
-        r.w = 34 + Rand01() * 10;
+        r.w = 42 + Rand01() * 10;
         r.h = r.w;
         r.bottom = 0;
       } else if (type == 7) {
@@ -2183,6 +2201,10 @@ void Update(float dt) {
       }
       if (blocked) {
         rockTimer = 12; /* подождём немного и попробуем снова */
+      } else if (type == 6) {
+        /* валун: сначала предупреждение, сам он появится через 3 секунды */
+        g_boulderWarn = 180;
+        rockTimer = 1e9f;
       } else {
         rocks.push_back(r);
         rockTimer = (std::max(48.0f, 130 - difficulty * 70) + Rand01() * 25) * rockMul *
@@ -4328,6 +4350,28 @@ void Render() {
     } else {
       DrawRock(dc, r, gy);
     }
+  }
+
+  /* красный «!» за 3 секунды до появления катящегося валуна */
+  if (g_boulderWarn > 0) {
+    float frac = std::clamp(g_boulderWarn / 180.0f, 0.0f, 1.0f);
+    float wx = (float)(W - 54), wy = gy - 56;
+    float pulse = 0.5f + 0.5f * sinf(t * 0.3f);
+    HGDIOBJ op = SelectObject(dc, GetPen(RGB(255, 59, 48), 3, true));
+    HGDIOBJ ob = SelectObject(dc, GetStockObject(NULL_BRUSH));
+    Ellipse(dc, (int)(wx - 32), (int)(wy - 32), (int)(wx + 32), (int)(wy + 32));
+    SelectObject(dc, ob);
+    SelectObject(dc, op);
+    /* заполняющаяся по кругу шкала оставшегося времени */
+    for (int i = 0; i < 16; i++) {
+      float a = -1.5708f + (float)i / 16.0f * 6.2832f;
+      if ((float)i / 16.0f < 1.0f - frac) {
+        FillEllipseC(dc, wx + cosf(a) * 32, wy + sinf(a) * 32, 2.2f, 2.2f, RGB(255, 59, 48));
+      }
+    }
+    COLORREF wc = pulse > 0.5f ? RGB(255, 59, 48) : RGB(255, 130, 120);
+    DrawTextIn(dc, L"!", (int)(wx - 30), (int)(wy - 30), 60, 60, 46, true, wc,
+               DT_CENTER | DT_VCENTER | DT_SINGLELINE);
   }
 
   DrawBoySide(dc);
