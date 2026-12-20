@@ -4761,6 +4761,24 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLi
   SetWindowTextW(hwnd, L"Золотая погоня");
   ShowWindow(hwnd, SW_SHOWNORMAL);
   ShowWindow(hwnd, SW_SHOWNORMAL); /* первый вызов может быть проигнорирован из-за STARTUPINFO */
+
+  /* скрытый бенчмарк: GoldenChase.exe --bench → bench.txt со средним кадром (мс) */
+  if (wcsstr(pCmdLine, L"--bench")) {
+    LARGE_INTEGER bf, b0, b1;
+    QueryPerformanceFrequency(&bf);
+    QueryPerformanceCounter(&b0);
+    const int frames = 600;
+    for (int i = 0; i < frames; i++) {
+      Update(1.0f);
+      Render();
+      Present();
+    }
+    QueryPerformanceCounter(&b1);
+    double ms = (b1.QuadPart - b0.QuadPart) * 1000.0 / bf.QuadPart / frames;
+    std::ofstream bo(std::filesystem::path(ExeDir() + L"\\bench.txt"));
+    bo << ms;
+    return 0;
+  }
   UpdateWindow(hwnd);
   OnResize();
 

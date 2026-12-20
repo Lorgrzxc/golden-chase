@@ -3,7 +3,7 @@
 /* Золотая погоня — раннер: мальчик бежит и собирает золото */
 
 const cv = document.getElementById('game');
-const ctx = cv.getContext('2d');
+const ctx = cv.getContext('2d', { alpha: false, desynchronized: true });
 
 let W = 0;
 let H = 0;
@@ -562,6 +562,7 @@ let confetti = [];
 let medalSoundPlayed = false;
 
 function spawnConfetti(n) {
+  if (coarsePointer) n = Math.max(10, Math.round(n / 2)); /* на телефоне меньше частиц */
   const colors = ['#ffd94a', '#ff8a50', '#78dc8c', '#8ab4ff', '#ff8ae0', '#fff2b0'];
   for (let i = 0; i < n; i++) {
     confetti.push({
@@ -661,6 +662,9 @@ let actx = null;
 let last = 0;
 let acc = 0;
 let dist = 0;
+let coarsePointer = false;
+let skyCache = { key: '', grad: null };
+let groundCache = { key: '', grad: null };
 let shake = 0; /* тряска экрана при уроне */
 let hurtFlash = 0; /* вспышка экрана */
 let flashColor = '#dc1e1e';
@@ -803,13 +807,17 @@ function groundY() {
 }
 
 function resize() {
-  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  /* на телефоне ограничиваем DPR, чтобы не рисовать лишние пиксели */
+  coarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  DPR = Math.min(window.devicePixelRatio || 1, coarsePointer ? 1.5 : 2);
   W = window.innerWidth;
   H = window.innerHeight;
   cv.width = Math.floor(W * DPR);
   cv.height = Math.floor(H * DPR);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   boy.x = Math.max(80, W * 0.22);
+  skyCache.key = '';
+  groundCache.key = '';
 }
 
 /* мобильное: без контекстного меню по долгому нажатию и с паузой при скрытии вкладки */
@@ -820,7 +828,9 @@ document.addEventListener('visibilitychange', () => {
 
 function initStars() {
   stars = [];
-  for (let i = 0; i < 90; i++) {
+  /* на маленьком экране меньше звёзд — экономим заливку */
+  const count = W * H < 500000 ? 60 : 90;
+  for (let i = 0; i < count; i++) {
     stars.push({
       x: Math.random(),
       y: Math.random() * 0.72,
@@ -3624,11 +3634,15 @@ function draw() {
   ctx.save();
   if (shake > 0) ctx.translate(Math.sin(t * 2.7) * shake, Math.cos(t * 3.1) * shake * 0.7);
 
-  const sky = ctx.createLinearGradient(0, 0, 0, gy);
-  sky.addColorStop(0, bio.sky[0]);
-  sky.addColorStop(0.55, bio.sky[1]);
-  sky.addColorStop(1, bio.sky[2]);
-  ctx.fillStyle = sky;
+  const skyKey = bio.name + '|' + W + '|' + H;
+  if (skyCache.key !== skyKey) {
+    const sky = ctx.createLinearGradient(0, 0, 0, gy);
+    sky.addColorStop(0, bio.sky[0]);
+    sky.addColorStop(0.55, bio.sky[1]);
+    sky.addColorStop(1, bio.sky[2]);
+    skyCache = { key: skyKey, grad: sky };
+  }
+  ctx.fillStyle = skyCache.grad;
   ctx.fillRect(0, 0, W, gy);
 
   for (const s of stars) {
@@ -3660,10 +3674,14 @@ function draw() {
 
   drawDunes(gy);
 
-  const gg = ctx.createLinearGradient(0, gy, 0, H);
-  gg.addColorStop(0, bio.ground[0]);
-  gg.addColorStop(1, bio.ground[1]);
-  ctx.fillStyle = gg;
+  const groundKey = bio.name + '|' + W + '|' + H;
+  if (groundCache.key !== groundKey) {
+    const gg = ctx.createLinearGradient(0, gy, 0, H);
+    gg.addColorStop(0, bio.ground[0]);
+    gg.addColorStop(1, bio.ground[1]);
+    groundCache = { key: groundKey, grad: gg };
+  }
+  ctx.fillStyle = groundCache.grad;
   ctx.fillRect(0, gy, W, H - gy);
 
   /* разметка бегущей земли */
