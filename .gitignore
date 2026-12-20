@@ -1,0 +1,11 @@
+# сборка
+*.exe
+*.o
+*.res
+cpp/stats_io_test.exe
+
+# сохранения игрока
+gold_runner_*.txt
+
+# временное
+*.tmp
