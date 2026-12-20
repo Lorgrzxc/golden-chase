@@ -383,6 +383,8 @@ struct Sound {
 };
 
 Sound sJump, sCoin, sBar, sHit, sDeath, sCombo, sGem, sBat;
+bool g_sndJumpFile = false, g_sndCoinFile = false, g_sndBarFile = false;
+bool g_sndHitFile = false, g_sndDeathFile = false;
 
 /* громкость 0..1 (сохраняется в gold_runner_volume.txt) */
 float g_volume = 0.8f;
@@ -562,11 +564,11 @@ void InitAudio() {
   sBat = MakeTone(2200, 2600, 60, 0, 0.3f);
 
   std::wstring dir = ExeDir() + L"\\assets\\";
-  LoadWav(dir + L"goldaaa.wav", sHit);
-  LoadWav(dir + L"goldaaa_slow.wav", sDeath);
-  LoadWav(dir + L"coin.wav", sCoin);
-  LoadWav(dir + L"bar.wav", sBar);
-  LoadWav(dir + L"jump.wav", sJump);
+  g_sndHitFile = LoadWav(dir + L"goldaaa.wav", sHit);
+  g_sndDeathFile = LoadWav(dir + L"goldaaa_slow.wav", sDeath);
+  g_sndCoinFile = LoadWav(dir + L"coin.wav", sCoin);
+  g_sndBarFile = LoadWav(dir + L"bar.wav", sBar);
+  g_sndJumpFile = LoadWav(dir + L"jump.wav", sJump);
 
   LoadVolume();
 }
@@ -4761,24 +4763,6 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLi
   SetWindowTextW(hwnd, L"Золотая погоня");
   ShowWindow(hwnd, SW_SHOWNORMAL);
   ShowWindow(hwnd, SW_SHOWNORMAL); /* первый вызов может быть проигнорирован из-за STARTUPINFO */
-
-  /* скрытый бенчмарк: GoldenChase.exe --bench → bench.txt со средним кадром (мс) */
-  if (wcsstr(pCmdLine, L"--bench")) {
-    LARGE_INTEGER bf, b0, b1;
-    QueryPerformanceFrequency(&bf);
-    QueryPerformanceCounter(&b0);
-    const int frames = 600;
-    for (int i = 0; i < frames; i++) {
-      Update(1.0f);
-      Render();
-      Present();
-    }
-    QueryPerformanceCounter(&b1);
-    double ms = (b1.QuadPart - b0.QuadPart) * 1000.0 / bf.QuadPart / frames;
-    std::ofstream bo(std::filesystem::path(ExeDir() + L"\\bench.txt"));
-    bo << ms;
-    return 0;
-  }
   UpdateWindow(hwnd);
   OnResize();
 
@@ -4796,6 +4780,26 @@ int APIENTRY wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLi
   InitStars();
   InitAudio();
   InitMusic();
+
+  /* скрытый бенчмарк: GoldenChase.exe --bench → bench.txt со средним кадром (мс) и источниками звуков */
+  if (wcsstr(pCmdLine, L"--bench")) {
+    LARGE_INTEGER bf, b0, b1;
+    QueryPerformanceFrequency(&bf);
+    QueryPerformanceCounter(&b0);
+    const int frames = 600;
+    for (int i = 0; i < frames; i++) {
+      Update(1.0f);
+      Render();
+      Present();
+    }
+    QueryPerformanceCounter(&b1);
+    double ms = (b1.QuadPart - b0.QuadPart) * 1000.0 / bf.QuadPart / frames;
+    std::ofstream bo(std::filesystem::path(ExeDir() + L"\\bench.txt"));
+    bo << ms << "\n"
+       << "sounds: jump=" << g_sndJumpFile << " coin=" << g_sndCoinFile << " bar=" << g_sndBarFile
+       << " hit=" << g_sndHitFile << " death=" << g_sndDeathFile << "\n";
+    return 0;
+  }
 
   LARGE_INTEGER freq, prev, now;
   QueryPerformanceFrequency(&freq);
